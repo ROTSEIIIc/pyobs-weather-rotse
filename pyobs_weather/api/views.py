@@ -11,6 +11,7 @@ from django.http import JsonResponse, HttpResponseNotFound, HttpResponseBadReque
 import numpy as np
 
 from pyobs_weather.settings import INFLUXDB_MEASUREMENT_AVERAGE
+from pyobs_weather.fork import FORK_RELEASE
 from pyobs_weather.version import VERSION
 from pyobs_weather.weather.models import AllskyCamera, ForecastEmbed, Station, Sensor, SensorType, GoodWeather
 from pyobs_weather.weather.tasks import create_evaluator
@@ -58,7 +59,8 @@ def config(request):
             "site": settings.OBSERVER_NAME,
             "title": settings.WINDOW_TITLE,
             "root_url": settings.ROOT_URL,
-            "version": VERSION,
+            # ROTSE fork: upstream version + our release, e.g. "2.2.5-rotse.3", so it is clear this is not upstream
+            "version": f"{VERSION}-{FORK_RELEASE}",
             "value_types": [{"code": t.code, "name": t.name, "unit": t.unit} for t in value_types],
             "plot_types": [{"code": t.code, "name": t.name, "unit": t.unit} for t in plot_types],
             "location": {"longitude": lon, "latitude": lat, "elevation": location.height.value},

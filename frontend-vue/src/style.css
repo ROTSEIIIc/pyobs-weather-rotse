@@ -221,3 +221,14 @@
 [data-bs-theme="dark"] .pagination { --bs-pagination-color: #6ea8fe; --bs-pagination-hover-color: #84b5fe; --bs-pagination-focus-color: #84b5fe; }
 .progress { --bs-progress-bar-bg: #2f8fe0; }
 
+
+/* [ROTSE fork] site logo in the sidebar: white line art, drawn black on the light theme */
+.site-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  flex: none;
+}
+:root:not([data-bs-theme='dark']) .site-logo {
+  filter: invert(1);
+}

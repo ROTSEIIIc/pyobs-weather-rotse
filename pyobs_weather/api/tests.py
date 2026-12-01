@@ -381,3 +381,13 @@ class ForecastViewTests(TestCase):
                 embed.full_clean()
         ForecastEmbed(name="Good", url="https://embed.example/x").full_clean()
 
+
+class ConfigVersionTests(TestCase):
+    def test_version_names_the_rotse_release(self):
+        # ROTSE fork: the UI shows upstream version + our release, so it is clear this is not upstream pyobs-weather
+        from pyobs_weather.fork import FORK_RELEASE
+        from pyobs_weather.version import VERSION
+
+        version = json.loads(self.client.get(reverse("config")).content)["version"]
+        self.assertEqual(version, f"{VERSION}-{FORK_RELEASE}")
+        self.assertRegex(FORK_RELEASE, r"^rotse\.[1-9][0-9]*$")

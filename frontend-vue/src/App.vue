@@ -1,4 +1,6 @@
 <script setup lang="ts">
+// [ROTSE fork] site logo, inlined: asset URLs in the JS bundle would keep the static-base placeholder
+import rotseLogo from './assets/rotse-logo.png?inline'
 import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useConfig } from './composables/useConfig'
@@ -80,20 +82,20 @@ watch(
       <!-- Desktop header -->
       <div class="p-3 border-bottom border-secondary-subtle d-none d-lg-block">
         <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-cloud-sun fs-5 text-primary"></i>
+          <img :src="rotseLogo" alt="ROTSE" class="site-logo" />
           <div>
-            <div class="fw-semibold text-body lh-1">pyobs</div>
-            <div class="text-muted" style="font-size: 0.7rem">Weather v{{ config?.version ?? '?' }}</div>
+            <div class="fw-semibold text-body lh-1">{{ config?.site || 'ROTSE-IIIc' }}</div>
+            <div class="text-muted" style="font-size: 0.7rem">pyobs-weather v{{ config?.version ?? '?' }}</div>
           </div>
         </div>
       </div>
 
       <!-- Mobile header with close button -->
       <div class="p-3 border-bottom border-secondary-subtle d-flex d-lg-none align-items-center gap-2">
-        <i class="bi bi-cloud-sun fs-5 text-primary"></i>
+        <img :src="rotseLogo" alt="ROTSE" class="site-logo" />
         <div class="me-auto">
-          <div class="fw-semibold text-body lh-1">pyobs</div>
-          <div class="text-muted" style="font-size: 0.7rem">Weather v{{ config?.version ?? '?' }}</div>
+          <div class="fw-semibold text-body lh-1">{{ config?.site || 'ROTSE-IIIc' }}</div>
+          <div class="text-muted" style="font-size: 0.7rem">pyobs-weather v{{ config?.version ?? '?' }}</div>
         </div>
         <button class="btn btn-sm btn-outline-secondary" @click="toggleSidebar" aria-label="Close sidebar">
           <i class="bi bi-x-lg"></i>

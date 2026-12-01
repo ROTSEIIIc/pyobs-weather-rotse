@@ -38,5 +38,8 @@ This clone is the ROTSE-IIIc fork (origin `ROTSEIIIc/pyobs-weather`, upstream `p
 - Releases: annotated tags `v<upstream version>-rotse.<n>` on `rotse` (`v2.2.5-rotse.1`, then `-rotse.2`, ...;
   back to `.1` after merging a new upstream release). Tag only after the tests pass; never move a tag. Keep the
   table in `ROTSE.md` up to date.
+- Before tagging, set `FORK_RELEASE` in `pyobs_weather/fork.py` to the new `rotse.<n>` (the UI shows
+  `<upstream version>-<FORK_RELEASE>`). Never change the version in `pyproject.toml` (upstream's).
+- Fork-only UI bits are marked `[ROTSE fork]` (logo in `App.vue`/`style.css`, `fork.py`).
 - Tests: backend on Python 3.12 (as the Docker image; 3.13+ fails on upstream's `telnetlib`), frontend
   `npm run test:unit` + `npm run build` in `frontend-vue/`.
