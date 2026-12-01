@@ -142,7 +142,12 @@
    without limit inside a scrollable container. */
 .chart-wrapper {
   position: relative;
-  height: 200px;
+  height: 260px;
+  /* [ROTSE patch] let chartjs-plugin-zoom get touch gestures (pinch/pan) */
+  touch-action: pan-y;
+}
+.plot-status {
+  line-height: 1.4;
 }
 
 /* ── Day/night timeline ──────────────────────────────────────────────────── */

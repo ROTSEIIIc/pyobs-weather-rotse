@@ -43,6 +43,8 @@ export interface SensorRow {
   type_name: string
   unit: string
   value: number | null
+  /** [ROTSE patch] time of the latest value (null if none in the last 5 min) */
+  time?: string | null
   good: boolean | null
   since: string | null
   good_since: string | null
@@ -75,6 +77,10 @@ export interface HistoryArea {
 export interface HistoryResponse {
   stations: HistoryStation[]
   areas: HistoryArea[]
+  // [ROTSE patch]
+  start?: string
+  end?: string
+  window_s?: number
 }
 
 export interface TimelineResponse {

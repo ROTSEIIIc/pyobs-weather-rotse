@@ -2,13 +2,21 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import Chart from '../lib/chart'
 import { fetchJson } from '../api/client'
-import { usePolling } from '../composables/usePolling'
+import { useRangePolling } from '../composables/useRangePolling'
+import { rangeQuery, useTimeRange } from '../composables/useTimeRange'
 import { useTheme } from '../composables/useTheme'
 import { chartChromeColors } from '../lib/chartTheme'
+import { localClock, timeScale, utcStamp, zoomOptions } from '../lib/plot'
 import type { GoodWeatherResponse } from '../api/types'
 
+// [ROTSE patch] follows the shared time range, zoom/pan, UT axis
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const { data } = usePolling<GoodWeatherResponse>(() => fetchJson('history/goodweather/'), 60000)
+const { currentRange } = useTimeRange()
+let lastRange = currentRange()
+const { data } = useRangePolling<GoodWeatherResponse>((r) => {
+  lastRange = r
+  return fetchJson(`history/goodweather/?${rangeQuery(r)}`)
+}, 60000)
 const { theme } = useTheme()
 
 let chart: Chart | null = null
@@ -55,7 +63,7 @@ function render(resp: GoodWeatherResponse | null) {
     borderWidth: 1,
   })
 
-  const now = Date.now()
+  const { start, end } = lastRange
   const datasets = [
     {
       label: '',
@@ -75,22 +83,23 @@ function render(resp: GoodWeatherResponse | null) {
       options: {
         animation: false,
         maintainAspectRatio: false,
+        interaction: { mode: 'nearest', axis: 'x', intersect: false },
         plugins: {
           legend: { display: false },
-          tooltip: chrome.tooltip,
+          tooltip: {
+            ...chrome.tooltip,
+            callbacks: {
+              title: (items) => (items.length ? `${utcStamp(items[0].parsed.x ?? 0)} UT  (${localClock(items[0].parsed.x ?? 0)} local)` : ''),
+              label: (item) => `Sun altitude: ${item.parsed.y?.toFixed(1)}°`,
+            },
+          },
           annotation: { annotations },
+          zoom: zoomOptions(),
         },
         scales: {
-          x: {
-            type: 'time',
-            min: now - 24 * 3600 * 1000,
-            max: now,
-            title: { display: true, text: 'Time [UT]', color: chrome.muted },
-            grid: { color: chrome.grid },
-            ticks: { color: chrome.muted },
-          },
+          x: timeScale(start, end, chrome),
           y: {
-            title: { display: true, text: 'Sun/good', color: chrome.muted },
+            title: { display: true, text: 'Sun alt [°] / good', color: chrome.muted },
             grid: { color: chrome.grid },
             ticks: { color: chrome.muted },
           },
@@ -99,8 +108,9 @@ function render(resp: GoodWeatherResponse | null) {
     })
   } else {
     chart.data.datasets = datasets
-    chart.options.plugins!.annotation!.annotations = annotations
-    chart.update()
+    chart.options.plugins!.annotation!.annotations = annotations as never
+    chart.options.scales!.x = timeScale(start, end, chrome) as never
+    chart.update('none')
   }
 }
 

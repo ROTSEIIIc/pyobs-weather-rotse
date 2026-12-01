@@ -48,14 +48,22 @@ def read_sensor_value(sensor):
     return {"time": value[0][0], "value": value[0][1]} if len(value) > 0 else None
 
 
-def read_sensor_values(sensor, start, end, agg_type: str = "mean"):
+def read_sensor_values(sensor, start, end, agg_type: str = "mean", every_s: Optional[int] = None):
+    """Read aggregated values. With every_s (seconds, > 60) the 1-minute aggregates are combined
+    further into windows of that size (mean of means, min of mins, max of maxes), so long ranges
+    stay a manageable number of points. [ROTSE patch]"""
     client = get_client()
+    window = ""
+    if every_s is not None and every_s > 60:
+        fn = agg_type if agg_type in ("mean", "min", "max") else "mean"
+        window = f"|> aggregateWindow(every: {int(every_s)}s, fn: {fn}, createEmpty: false, timeSrc: \"_start\")"
     query = f"""
         from(bucket:"{INFLUXDB_BUCKET_5MIN}")
             |> range(start: {start.strftime('%Y-%m-%dT%H:%M:%SZ')}, stop: {end.strftime('%Y-%m-%dT%H:%M:%SZ')})\
             |> filter(fn:(r) => r._measurement == "{sensor.station.code}")
             |> filter(fn:(r) => r.agg_type == "{agg_type}")
             |> filter(fn:(r) => r._field == "{sensor.type.code}")
+            {window}
         """
     result = client.query_api().query(org=INFLUXDB_ORG, query=query)
     temp = result.to_values(columns=["_time", "_value"])

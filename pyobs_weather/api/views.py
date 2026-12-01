@@ -193,22 +193,21 @@ def history(request, sensor_type):
     start = request.GET.get("start", None)
     end = request.GET.get("end", None)
 
-    # parse
-    if start is not None and end is not None:
-        start = dateutil.parser.parse(start)
-        end = dateutil.parser.parse(end)
-    else:
-        end = datetime.utcnow()
-        start = end - timedelta(days=1)
+    # parse [ROTSE patch: UTC-normalised range + coarser windows for long ranges]
+    try:
+        start, end = _parse_plot_range(start, end)
+    except ValueError as e:
+        return HttpResponseBadRequest(str(e))
+    every_s = _plot_window_seconds(start, end)
 
     # loop all sensors of that type
     stations = []
     areas = []
     for sensor in Sensor.objects.filter(type=st, active=True, station__history=True, station__active=True):
         # get data
-        values = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="mean")
-        values_min = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="min")
-        values_max = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="max")
+        values = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="mean", every_s=every_s)
+        values_min = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="min", every_s=every_s)
+        values_max = read_sensor_values(sensor=sensor, start=start, end=end, agg_type="max", every_s=every_s)
 
         # combine
         data = [
@@ -237,7 +236,51 @@ def history(request, sensor_type):
                 }
             )
 
-    return JsonResponse({"stations": stations, "areas": areas}, safe=False)
+    return JsonResponse(
+        {
+            "stations": stations,
+            "areas": areas,
+            "start": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "end": end.strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "window_s": every_s,
+        },
+        safe=False,
+    )
+
+
+# [ROTSE patch] plot range helpers
+_PLOT_MAX_POINTS = 1500
+_PLOT_WINDOWS_S = [60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
+_PLOT_MAX_RANGE = timedelta(days=400)
+
+
+def _parse_plot_range(start, end):
+    """Parse optional ISO start/end (default: last 24h) into aware UTC datetimes."""
+    if start is not None and end is not None:
+        try:
+            start = dateutil.parser.parse(start)
+            end = dateutil.parser.parse(end)
+        except (ValueError, OverflowError):
+            raise ValueError("Could not parse start/end.")
+        start = start.replace(tzinfo=timezone.utc) if start.tzinfo is None else start.astimezone(timezone.utc)
+        end = end.replace(tzinfo=timezone.utc) if end.tzinfo is None else end.astimezone(timezone.utc)
+    else:
+        end = datetime.now(timezone.utc)
+        start = end - timedelta(days=1)
+    if end <= start:
+        raise ValueError("end must be after start.")
+    if end - start > _PLOT_MAX_RANGE:
+        raise ValueError("Range too long (max 400 days).")
+    return start, end
+
+
+def _plot_window_seconds(start, end):
+    """Smallest 'nice' aggregation window that keeps a plot under _PLOT_MAX_POINTS points."""
+    needed = (end - start).total_seconds() / _PLOT_MAX_POINTS
+    for w in _PLOT_WINDOWS_S:
+        if w >= needed:
+            return w
+    return _PLOT_WINDOWS_S[-1]
 
 
 class _EchoBuffer:
@@ -349,6 +392,7 @@ def sensors(request):
     for i, sensor in enumerate(data):
         val = read_sensor_value(sensor)
         values[i]["value"] = None if val is None else val["value"]
+        values[i]["time"] = None if val is None else val["time"]  # [ROTSE patch]
         values[i]["limits"] = _sensor_limits(sensor)
 
     # return all
@@ -390,21 +434,25 @@ def timeline(request):
     events.append(sunrise.isot)
 
     # return all
-    return JsonResponse({"time": now.isot, "events": events})
+    # [ROTSE patch] explicit "Z": browsers parse a bare isot string as *local* time
+    return JsonResponse({"time": now.isot + "Z", "events": [e + "Z" for e in events]})
 
 
 def good_weather(request):
-    # get changes in status from last 24 hours
+    # [ROTSE patch] optional start/end (default: last 24 hours)
+    try:
+        start, end = _parse_plot_range(request.GET.get("start", None), request.GET.get("end", None))
+    except ValueError as e:
+        return HttpResponseBadRequest(str(e))
+
+    # get changes in status within range, plus the state at its start
     changes = [
         {"time": g.time, "good": g.good}
-        for g in GoodWeather.objects.filter(time__gt=datetime.utcnow() - timedelta(days=1)).all()
+        for g in GoodWeather.objects.filter(time__gt=start, time__lte=end).order_by("time").all()
     ]
-
-    # if None, return last one
-    if len(changes) == 0:
-        last = GoodWeather.objects.last()
-        if last is not None:
-            changes = [{"time": last.time, "good": last.good}]
+    before = GoodWeather.objects.filter(time__lte=start).order_by("time").last()
+    if before is not None:
+        changes.insert(0, {"time": start, "good": before.good})
 
     # get location
     location = EarthLocation(
@@ -413,13 +461,16 @@ def good_weather(request):
         height=settings.OBSERVER_LOCATION["elevation"] * u.m,
     )
 
-    # get observer and now
-    now = Time.now()
+    # get observer
     observer = Observer(location=location)
 
-    # get solar elevation for last 12 hours
-    times = [now - TimeDelta((1.0 - x) * u.day) for x in np.linspace(0, 1, 100)]
-    sun = [s.alt.degree for s in observer.sun_altaz(times)]
+    # get solar elevation over the range
+    t0 = Time(start)
+    span = (end - start).total_seconds()
+    n = int(min(1000, max(100, span / 600)))
+    times = t0 + TimeDelta(np.linspace(0, span, n) * u.s)
+    sun = [float(a) for a in observer.sun_altaz(times).alt.degree]
 
     # return all
-    return JsonResponse({"changes": changes, "sun": {"time": [t.isot for t in times], "alt": sun}})
+    # explicit "Z": a bare isot string is parsed as *local* time by browsers
+    return JsonResponse({"changes": changes, "sun": {"time": [t + "Z" for t in times.isot], "alt": sun}})

@@ -1,11 +1,26 @@
 <script setup lang="ts">
+import { onUnmounted, ref } from 'vue'
 import { fetchJson } from '../api/client'
 import { usePolling } from '../composables/usePolling'
 import { formatValue, goodClass, datetimeUtc, delayComment, limitText, limitClass } from '../lib/format'
+import { ago } from '../lib/plot'
 import { sensorIcon } from '../lib/sensorIcon'
 import type { SensorRow } from '../api/types'
 
 const { data: sensors } = usePolling<SensorRow[]>(() => fetchJson('sensors/'), 10000)
+
+// [ROTSE patch] age of each sensor's latest value
+const STALE_MS = 3 * 60_000
+const now = ref(Date.now())
+const clock = setInterval(() => (now.value = Date.now()), 1000)
+onUnmounted(() => clearInterval(clock))
+function lastMs(s: SensorRow): number | null {
+  return s.time ? new Date(s.time).getTime() : null
+}
+function isStale(s: SensorRow): boolean {
+  const t = lastMs(s)
+  return t === null || now.value - t > STALE_MS
+}
 </script>
 
 <template>
@@ -19,8 +34,9 @@ const { data: sensors } = usePolling<SensorRow[]>(() => fetchJson('sensors/'), 1
             <th>Sensor</th>
             <th>Limits</th>
             <th>Value</th>
+            <th>Last value at</th>
             <th>Good</th>
-            <th>Since</th>
+            <th>Good/bad since</th>
             <th>Comment</th>
           </tr>
         </thead>
@@ -44,6 +60,15 @@ const { data: sensors } = usePolling<SensorRow[]>(() => fetchJson('sensors/'), 1
             <td class="text-nowrap">
               <strong>{{ formatValue(sensor.value) }}</strong>
               <small v-if="sensor.value !== null">{{ sensor.unit }}</small>
+            </td>
+            <td class="text-nowrap" :class="isStale(sensor) ? 'text-danger fw-semibold' : ''">
+              <template v-if="lastMs(sensor) !== null">
+                {{ datetimeUtc(sensor.time ?? null) }} UT
+                <small class="d-block" :class="isStale(sensor) ? '' : 'text-muted'">
+                  {{ ago(lastMs(sensor)!, now) }}<template v-if="isStale(sensor)"> · STALE</template>
+                </small>
+              </template>
+              <template v-else>none in last 5 min</template>
             </td>
             <td>{{ sensor.good === null ? '–' : sensor.good ? 'yes' : 'no' }}</td>
             <td class="text-nowrap">{{ datetimeUtc(sensor.since) }}</td>
