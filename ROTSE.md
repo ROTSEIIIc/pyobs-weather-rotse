@@ -17,12 +17,37 @@ Our changes on `rotse` (all written so they could be proposed upstream):
 Site deployment (docker compose, `init.sh` with our stations and evaluators): `rotse-ocs-setup`,
 `setup/ocs-server/pyobs-weather/`.
 
+## Versions and tags
+
+Releases of the fork are tags on `rotse`, named **`v<upstream version>-rotse.<n>`**:
+
+- `<upstream version>`: the upstream release `rotse` is based on (the version in `pyproject.toml`),
+  e.g. `2.2.5`.
+- `<n>`: our release number on that base, from 1. Every ROTSE-only change that should reach the server
+  gets the next number: `v2.2.5-rotse.1`, `v2.2.5-rotse.2`, ...
+- After merging a newer upstream release into `rotse`, the count starts again at 1: `v2.3.0-rotse.1`.
+- Annotated tags (`git tag -a`), with a message listing what changed, made only after the tests pass.
+  Never move or reuse a tag: the server is pinned to one.
+
+| Tag | Base | What |
+|---|---|---|
+| `v2.2.5-rotse.1` | upstream master 2026-12 (v2.2.5 + dependency updates) | plots, Allsky page, JSON station + `Switch.areas()` fixes |
+
+The server (`rotse-ocs-setup`, `setup/ocs-server/pyobs-weather/README.md`) clones a tag, not the branch;
+upgrading it means checking out the new tag there and rebuilding.
+
+```bash
+git switch rotse && git pull
+git tag -a v2.2.5-rotse.2 -m "ROTSE-IIIc release 2 on pyobs-weather v2.2.5: <what changed>"
+git push origin v2.2.5-rotse.2
+```
+
 ## Updating from upstream
 
 ```bash
 git fetch upstream
 git switch master && git merge --ff-only upstream/master && git push origin master
-git switch rotse && git merge master          # resolve conflicts here, then test
+git switch rotse && git merge master          # resolve conflicts here, then test, then tag v<new>-rotse.1
 ```
 
 Test before pushing `rotse` (Python 3.12 as in the Docker image; 3.13+ fails on upstream's `telnetlib`):

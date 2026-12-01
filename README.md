@@ -1,5 +1,8 @@
 # pyobs-weather
 
+> **ROTSE-IIIc fork.** Branch `rotse` (default) = upstream + our changes; `master` mirrors upstream.
+> Releases are tagged `v<upstream version>-rotse.<n>` (e.g. `v2.2.5-rotse.1`). See [`ROTSE.md`](ROTSE.md).
+
 pyobs-weather is an aggregator for data from several weather stations. Rules can be defined for when weather
 is considered "good". It provides both a web frontend and an API for access.
 
