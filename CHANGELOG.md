@@ -17,6 +17,10 @@ Entries for releases before this file existed were generated from commit subject
   New endpoints `/api/allsky/`, `/api/allsky/<code>/images/<id>/`, and `allsky_enabled` in `/api/config/`.
 - Add icons for the sensor types `skymag` (sky brightness), `clouds`/`clouds_zen` (cloud cover) and `lim_mag`
   (limiting magnitude) instead of the question mark.
+- Fix the JSON station crashing on save when a field gives only `code` (a `Sensor` was used as a `SensorType`), and
+  failing with an IntegrityError when a field's `name`/`unit` differ from an existing sensor type with that code;
+  the code now identifies the type, name and unit are only used to create a new one.
+- Fix `Switch.areas()`: the plot's danger area was drawn on the good side of the threshold.
 
 ## [2.2.3] - 2026-10-04
 

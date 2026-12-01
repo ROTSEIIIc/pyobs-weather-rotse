@@ -59,13 +59,15 @@ class JSON(WeatherStation):
         # loop all fields
         for field, typ in self.fields.items():
             if 'name' in typ and 'unit' in typ:
-                # get or create sensor type
-                sensor_type, _ = SensorType.objects.get_or_create(code=typ['code'], name=typ['name'], unit=typ['unit'])
+                # the code identifies the type (unique); name and unit are only used to create a new one,
+                # so they don't have to match an existing type's exactly
+                sensor_type, _ = SensorType.objects.get_or_create(
+                    code=typ['code'], defaults={'name': typ['name'], 'unit': typ['unit']}
+                )
+                Sensor.objects.get_or_create(station=self._station, type=sensor_type)
             else:
-                sensor_type = self._add_sensor(typ['code'])
-
-            # get or create sensor
-            Sensor.objects.get_or_create(station=self._station, type=sensor_type)
+                # known type from SENSOR_TYPES; _add_sensor() creates the type and the sensor
+                self._add_sensor(typ['code'])
 
     def update(self):
         """Entry point for updating sensor values for this station.

@@ -46,4 +46,5 @@ class Switch:
     def areas(self) -> list:
         """Returns list of areas for plot."""
 
-        return [{"type": "danger", "min" if self._invert else "max": self._threshold}]
+        # good below the threshold (above it if inverted), so the danger area is the other side
+        return [{"type": "danger", "max" if self._invert else "min": self._threshold}]
