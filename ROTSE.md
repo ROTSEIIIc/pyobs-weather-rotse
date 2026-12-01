@@ -13,6 +13,7 @@ Our changes on `rotse` (all written so they could be proposed upstream):
 - Plots: shared time range, zoom/pan, server-side windowing, latest value/age/STALE per station, UT fixes.
 - Allsky page: cameras and images in the admin, images proxied and cached by the server.
 - Fixes: JSON station sensor creation (code-only fields, name/unit mismatch), `Switch.areas()` danger side.
+- Forecast page: external forecast maps and widgets (e.g. Windy, meteoblue) embedded as iframes, set in the admin.
 
 Site deployment (docker compose, `init.sh` with our stations and evaluators): `rotse-ocs-setup`,
 `setup/ocs-server/pyobs-weather/`.
@@ -32,6 +33,7 @@ Releases of the fork are tags on `rotse`, named **`v<upstream version>-rotse.<n>
 | Tag | Base | What |
 |---|---|---|
 | `v2.2.5-rotse.1` | upstream master 2026-12 (v2.2.5 + dependency updates) | plots, Allsky page, JSON station + `Switch.areas()` fixes |
+| `v2.2.5-rotse.2` | same | + Forecast page (embedded forecast maps/widgets) |
 
 The server (`rotse-ocs-setup`, `setup/ocs-server/pyobs-weather/README.md`) clones a tag, not the branch;
 upgrading it means checking out the new tag there and rebuilding.

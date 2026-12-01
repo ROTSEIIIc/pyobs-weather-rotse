@@ -11,9 +11,18 @@ Config
 
 ``GET /api/config/`` — site name, window title, root URL, app version, the configured
 ``value_types``/``plot_types`` (see :doc:`configuration`), the observer location, whether
-Keycloak login is configured (``keycloak_enabled``), and whether allsky cameras are configured
-(``allsky_enabled``). This is what the Vue frontend bootstraps
-itself from.
+Keycloak login is configured (``keycloak_enabled``), whether allsky cameras are configured
+(``allsky_enabled``) and whether forecast embeds are configured (``forecast_enabled``). This is what the Vue
+frontend bootstraps itself from.
+
+Forecast embeds
+***************
+
+``GET /api/forecast/`` — the active embeds of the Forecast page (see :doc:`forecast`), in page order. ``link`` is
+``link_url``, or the embed URL if none is set::
+
+    {"embeds": [{"id": 1, "name": "Clouds (ECMWF)", "url": "https://embed.windy.com/embed.html?...",
+                 "link": "https://www.windy.com/", "height": 380, "full_width": false, "description": "Windy.com"}]}
 
 Allsky cameras
 **************

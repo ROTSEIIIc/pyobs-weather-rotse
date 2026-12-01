@@ -16,6 +16,8 @@ the sibling repos already use: **Status** (one-paragraph current state, updated 
 
 ## Feature docs
 
+- [forecast-embeds.md](forecast-embeds.md) — Forecast page: external forecast/satellite pages embedded as
+  iframes, configured in the admin.
 - [allsky-cameras.md](allsky-cameras.md) — Allsky page: the latest images (+ a sensor value) of each
   configured allsky camera, proxied and briefly cached by the server.
 

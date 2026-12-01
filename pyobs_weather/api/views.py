@@ -12,7 +12,7 @@ import numpy as np
 
 from pyobs_weather.settings import INFLUXDB_MEASUREMENT_AVERAGE
 from pyobs_weather.version import VERSION
-from pyobs_weather.weather.models import AllskyCamera, Station, Sensor, SensorType, GoodWeather
+from pyobs_weather.weather.models import AllskyCamera, ForecastEmbed, Station, Sensor, SensorType, GoodWeather
 from pyobs_weather.weather.tasks import create_evaluator
 from pyobs_weather.weather.influx import read_sensor_values, read_sensor_value
 
@@ -67,6 +67,8 @@ def config(request):
             "keycloak_enabled": bool(settings.PYOBS_AUTH.get("SERVER_URL")),
             # the frontend shows the Allsky page only when cameras are configured
             "allsky_enabled": AllskyCamera.objects.filter(active=True).exists(),
+            # and the Forecast page only when embeds are configured
+            "forecast_enabled": ForecastEmbed.objects.filter(active=True).exists(),
         }
     )
 

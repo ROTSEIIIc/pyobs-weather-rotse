@@ -9,7 +9,9 @@ from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from pyobs_weather.weather.models import AllskyCamera, AllskyImage, Sensor, SensorType, Station, Value
+from django.core.exceptions import ValidationError
+
+from pyobs_weather.weather.models import AllskyCamera, AllskyImage, ForecastEmbed, Sensor, SensorType, Station, Value
 
 
 class _TestStationHandler:
@@ -341,3 +343,41 @@ class AllskyViewTests(TestCase):
         mock_get.return_value = self._response()
         self._get("cam1", self.image.id, "?url=http://evil.example/")
         mock_get.assert_called_once_with("http://camera.example/latest.jpg", timeout=10)
+
+
+class ForecastViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        # created out of order: the list follows ``order``
+        cls.sat = ForecastEmbed.objects.create(
+            name="Satellite", url="https://embed.example/sat", height=600, description="(c) Example", order=2
+        )
+        cls.map = ForecastEmbed.objects.create(
+            name="Cloud map", url="https://embed.example/map", link_url="https://example.com/map", order=1
+        )
+        cls.off = ForecastEmbed.objects.create(name="Off", url="https://embed.example/off", active=False)
+
+    def test_config_says_whether_embeds_are_configured(self):
+        self.assertTrue(json.loads(self.client.get(reverse("config")).content)["forecast_enabled"])
+        ForecastEmbed.objects.update(active=False)
+        self.assertFalse(json.loads(self.client.get(reverse("config")).content)["forecast_enabled"])
+
+    def test_list_shows_active_embeds_in_order(self):
+        data = json.loads(self.client.get(reverse("forecast_list")).content)
+        self.assertEqual([e["name"] for e in data["embeds"]], ["Cloud map", "Satellite"])
+        cloud, sat = data["embeds"]
+        self.assertEqual(cloud["link"], "https://example.com/map")
+        self.assertEqual(cloud["height"], 380)
+        self.assertFalse(cloud["full_width"])
+        # without link_url the "open" link is the embed itself
+        self.assertEqual(sat["link"], "https://embed.example/sat")
+        self.assertEqual(sat["height"], 600)
+        self.assertEqual(sat["description"], "(c) Example")
+
+    def test_url_must_be_https_and_height_in_range(self):
+        for kwargs in ({"url": "http://embed.example/x"}, {"url": "https://embed.example/x", "height": 50}):
+            embed = ForecastEmbed(name="Bad", **kwargs)
+            with self.assertRaises(ValidationError):
+                embed.full_clean()
+        ForecastEmbed(name="Good", url="https://embed.example/x").full_clean()
+

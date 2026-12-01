@@ -1,5 +1,7 @@
 import json
 import logging
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django_celery_beat.models import CrontabSchedule, IntervalSchedule, PeriodicTask
 
@@ -197,3 +199,41 @@ class AllskyImage(models.Model):
 
     def __str__(self):
         return f"{self.camera.name}: {self.name}"
+
+
+def validate_https(value):
+    """Embedded pages must be https: browsers block http frames in https pages and they would leak the page."""
+    if not value.lower().startswith("https://"):
+        raise ValidationError("Use an https:// URL.")
+
+
+class ForecastEmbed(models.Model):
+    """An external page (forecast map, satellite loop, widget) embedded as an iframe on the Forecast page.
+
+    The browser loads it straight from the provider; the server never fetches it. Use the provider's official embed
+    or widget URL: most normal pages refuse to be framed.
+    """
+
+    id = models.AutoField(primary_key=True)
+    name = models.CharField("Title shown above the embed", max_length=50)
+    url = models.URLField("URL of the embed or widget (https)", max_length=1000, validators=[validate_https])
+    link_url = models.URLField(
+        "URL opened by the 'open' link (optional; default: the embed URL)", max_length=1000, blank=True
+    )
+    height = models.PositiveIntegerField(
+        "Height of the embed in pixels",
+        default=380,
+        validators=[MinValueValidator(150), MaxValueValidator(2000)],
+    )
+    full_width = models.BooleanField(
+        "Use the full page width (otherwise two embeds share a row on wide screens)", default=False
+    )
+    description = models.TextField("Text shown below the embed, e.g. the provider's attribution (optional)", blank=True)
+    order = models.IntegerField("Position on the page (ascending)", default=0)
+    active = models.BooleanField("Whether the embed is shown", default=True)
+
+    class Meta:
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name

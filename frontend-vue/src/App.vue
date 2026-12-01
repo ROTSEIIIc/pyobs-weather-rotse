@@ -128,6 +128,15 @@ watch(
             Allsky
           </RouterLink>
           <RouterLink
+            v-if="config?.forecast_enabled"
+            to="/forecast"
+            class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"
+            :class="{ active: route.name === 'forecast' }"
+          >
+            <i class="bi bi-cloud-sun" style="font-size: 0.8rem"></i>
+            Forecast
+          </RouterLink>
+          <RouterLink
             v-if="me?.authenticated"
             to="/history"
             class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"

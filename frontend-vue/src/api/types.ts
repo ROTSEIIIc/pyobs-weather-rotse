@@ -18,6 +18,7 @@ export interface ConfigResponse {
   }
   keycloak_enabled: boolean
   allsky_enabled: boolean
+  forecast_enabled: boolean
 }
 
 export interface MeResponse {
@@ -123,4 +124,22 @@ export interface AllskyCamera {
 export interface AllskyResponse {
   refresh_seconds: number
   cameras: AllskyCamera[]
+}
+
+// api/forecast/
+export interface ForecastEmbed {
+  id: number
+  name: string
+  /** embed/widget URL, loaded in an iframe straight from the provider */
+  url: string
+  /** page opened by the "open" link (the embed URL if none was configured) */
+  link: string
+  height: number
+  /** use the full width instead of sharing a row with another embed */
+  full_width: boolean
+  description: string
+}
+
+export interface ForecastResponse {
+  embeds: ForecastEmbed[]
 }

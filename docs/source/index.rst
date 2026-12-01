@@ -13,6 +13,7 @@ access.
    architecture
    api
    allsky
+   forecast
    development
    stations/index
    evaluators/index

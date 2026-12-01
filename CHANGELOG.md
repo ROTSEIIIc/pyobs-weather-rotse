@@ -9,6 +9,10 @@ Entries for releases before this file existed were generated from commit subject
 
 ## [Unreleased]
 
+- Add a Forecast page: external pages (forecast maps, forecast widgets, satellite views) embedded as iframes, two
+  per row, loaded by the browser straight from the provider. Configured in the admin (`ForecastEmbed`, migration
+  `0010`: name, https URL, optional "open" link, height, full width, description, order, active); new endpoint
+  `/api/forecast/` and `forecast_enabled` in `/api/config/`.
 - Add an Allsky page: the latest images of each allsky camera (e.g. camera image, north-up view, cloud map), the
   same size side by side with a lightbox, the age of the latest image (from the images' `Last-Modified`), and the
   latest value of a linked sensor (e.g. cloud cover) while it is current. Cameras and
