@@ -12,6 +12,7 @@ access.
    configuration
    architecture
    api
+   allsky
    development
    stations/index
    evaluators/index

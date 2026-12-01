@@ -1,9 +1,11 @@
 from django.urls import path
 
-from pyobs_weather.api import views
+from pyobs_weather.api import allsky, views
 
 urlpatterns = [
     path("config/", views.config, name="config"),
+    path("allsky/", allsky.allsky_list, name="allsky_list"),
+    path("allsky/<str:code>/images/<int:image_id>/", allsky.allsky_image, name="allsky_image"),
     path("me/", views.me, name="me"),
     path("current/", views.current, name="current"),
     path("stations/", views.stations_list, name="stations_list"),

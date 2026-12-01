@@ -119,6 +119,15 @@ watch(
             Sensors
           </RouterLink>
           <RouterLink
+            v-if="config?.allsky_enabled"
+            to="/allsky"
+            class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"
+            :class="{ active: route.name === 'allsky' }"
+          >
+            <i class="bi bi-camera" style="font-size: 0.8rem"></i>
+            Allsky
+          </RouterLink>
+          <RouterLink
             v-if="me?.authenticated"
             to="/history"
             class="sidebar-link d-flex align-items-center gap-2 px-2 py-2"

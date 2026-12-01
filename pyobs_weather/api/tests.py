@@ -1,11 +1,15 @@
 import json
-from unittest.mock import patch
+from datetime import datetime, timezone
+from unittest.mock import Mock, patch
+
+import requests
 
 from django.contrib.auth.models import User
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
-from pyobs_weather.weather.models import Sensor, SensorType, Station
+from pyobs_weather.weather.models import AllskyCamera, AllskyImage, Sensor, SensorType, Station, Value
 
 
 class _TestStationHandler:
@@ -186,3 +190,154 @@ class HistoryExportViewTests(TestCase):
         self.assertIsNone(start_seen.tzinfo)
         self.assertEqual(start_seen.hour, 22)
         self.assertEqual(start_seen.day, 31)
+
+
+@override_settings(USE_INFLUX=False, ALLSKY_CACHE_SECONDS=60)
+class AllskyViewTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.station = Station.objects.create(
+            code="allskystation",
+            name="Allsky Station",
+            class_name="pyobs_weather.api.tests._TestStationHandler",
+        )
+        cls.sensor = Sensor.objects.get(station=cls.station, type__code="humid")
+        cls.camera = AllskyCamera.objects.create(
+            code="cam1",
+            name="Camera 1",
+            link_url="http://camera.example/",
+            description="On the roof",
+            sensor=cls.sensor,
+        )
+        # created out of order: the list follows ``order``
+        cls.cloudmap = AllskyImage.objects.create(
+            camera=cls.camera, name="Cloud map", url="http://camera.example/cloudmap.png", order=2
+        )
+        cls.image = AllskyImage.objects.create(
+            camera=cls.camera, name="Camera image", url="http://camera.example/latest.jpg", order=1
+        )
+        cls.off = AllskyCamera.objects.create(code="off", name="Off", active=False)
+        cls.off_image = AllskyImage.objects.create(camera=cls.off, name="x", url="http://off.example/x.jpg")
+
+    def setUp(self):
+        cache.clear()
+
+    @staticmethod
+    def _response(content=b"jpegdata", content_type="image/jpeg", headers=None):
+        res = Mock(content=content, headers={"Content-Type": content_type, **(headers or {})})
+        res.raise_for_status = Mock()
+        return res
+
+    def _get(self, code, image_id, query=""):
+        return self.client.get(reverse("allsky_image", args=[code, image_id]) + query)
+
+    def test_config_says_whether_cameras_are_configured(self):
+        self.assertTrue(json.loads(self.client.get(reverse("config")).content)["allsky_enabled"])
+        AllskyCamera.objects.update(active=False)
+        self.assertFalse(json.loads(self.client.get(reverse("config")).content)["allsky_enabled"])
+
+    @patch("pyobs_weather.api.allsky.requests.get", side_effect=requests.ConnectionError("down"))
+    def test_list_shows_active_cameras_with_images_and_sensor(self, mock_get):
+        Value.objects.create(sensor=self.sensor, time=datetime(2026, 11, 13, 12, 0, tzinfo=timezone.utc), value=42.0)
+
+        data = json.loads(self.client.get(reverse("allsky_list")).content)
+
+        self.assertEqual(data["refresh_seconds"], 60)
+        self.assertEqual([c["code"] for c in data["cameras"]], ["cam1"])
+        cam = data["cameras"][0]
+        self.assertEqual(cam["link"], "http://camera.example/")
+        self.assertEqual(
+            cam["images"],
+            [{"id": self.image.id, "name": "Camera image"}, {"id": self.cloudmap.id, "name": "Cloud map"}],
+        )
+        self.assertEqual(cam["sensor"]["code"], "humid")
+        self.assertEqual(cam["sensor"]["station"], "allskystation")
+        self.assertEqual(cam["sensor"]["latest"], {"time": "2026-11-13T12:00:00Z", "value": 42.0})
+
+    @patch("pyobs_weather.api.allsky.requests.get", side_effect=requests.ConnectionError("down"))
+    def test_list_without_sensor_images_or_value(self, mock_get):
+        AllskyCamera.objects.create(code="bare", name="Bare", order=5)
+        cams = {c["code"]: c for c in json.loads(self.client.get(reverse("allsky_list")).content)["cameras"]}
+        self.assertIsNone(cams["bare"]["sensor"])
+        self.assertEqual(cams["bare"]["images"], [])
+        self.assertIsNone(cams["bare"]["link"])
+        self.assertIsNone(cams["cam1"]["sensor"]["latest"])
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_image_is_proxied_and_cached(self, mock_get):
+        mock_get.return_value = self._response()
+
+        first = self._get("cam1", self.image.id)
+        second = self._get("cam1", self.image.id)
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(first["Content-Type"], "image/jpeg")
+        self.assertEqual(first.content, b"jpegdata")
+        self.assertEqual(second.content, b"jpegdata")
+        mock_get.assert_called_once_with("http://camera.example/latest.jpg", timeout=10)
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_each_image_uses_its_own_url(self, mock_get):
+        mock_get.return_value = self._response(b"png", "image/png")
+        response = self._get("cam1", self.cloudmap.id)
+        self.assertEqual(response["Content-Type"], "image/png")
+        mock_get.assert_called_once_with("http://camera.example/cloudmap.png", timeout=10)
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_placeholder_header_is_passed_on(self, mock_get):
+        mock_get.return_value = self._response(b"png", "image/png", {"X-Placeholder": "Daytime analysis is off"})
+        self.assertEqual(self._get("cam1", self.cloudmap.id)["X-Placeholder"], "Daytime analysis is off")
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_list_has_the_time_of_the_newest_image(self, mock_get):
+        mock_get.side_effect = lambda url, timeout: self._response(
+            headers={
+                "Last-Modified": "Fri, 13 Nov 2026 11:58:00 GMT" if "latest" in url else "Fri, 13 Nov 2026 11:59:30 GMT"
+            }
+        )
+        cam = json.loads(self.client.get(reverse("allsky_list")).content)["cameras"][0]
+        self.assertEqual(cam["last_image"], "2026-11-13T11:59:30Z")
+        # the images were cached on the way: the browser's requests don't reach the camera again
+        response = self._get("cam1", self.cloudmap.id)
+        self.assertEqual(response["Last-Modified"], "Fri, 13 Nov 2026 11:59:30 GMT")
+        self.assertEqual(mock_get.call_count, 2)
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_list_without_image_times(self, mock_get):
+        mock_get.return_value = self._response()  # no Last-Modified
+        self.assertIsNone(json.loads(self.client.get(reverse("allsky_list")).content)["cameras"][0]["last_image"])
+        mock_get.side_effect = requests.ConnectionError("down")
+        cache.clear()
+        self.assertIsNone(json.loads(self.client.get(reverse("allsky_list")).content)["cameras"][0]["last_image"])
+
+    def test_unknown_inactive_or_foreign_image_is_404(self):
+        for code, image_id in [
+            ("nope", self.image.id),
+            ("cam1", 99999),
+            ("off", self.off_image.id),
+            ("cam1", self.off_image.id),
+        ]:
+            self.assertEqual(self._get(code, image_id).status_code, 404)
+
+    @patch("pyobs_weather.api.allsky.requests.get", side_effect=requests.ConnectionError("down"))
+    def test_unreachable_camera_without_earlier_image_is_502(self, mock_get):
+        self.assertEqual(self._get("cam1", self.image.id).status_code, 502)
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_unreachable_camera_serves_the_last_good_image(self, mock_get):
+        mock_get.return_value = self._response(b"old")
+        self._get("cam1", self.image.id)
+        mock_get.side_effect = requests.ConnectionError("down")
+
+        with override_settings(ALLSKY_CACHE_SECONDS=0):
+            response = self._get("cam1", self.image.id)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"old")
+        self.assertIn("down", response["X-Fetch-Error"])
+
+    @patch("pyobs_weather.api.allsky.requests.get")
+    def test_query_string_cannot_change_the_url(self, mock_get):
+        mock_get.return_value = self._response()
+        self._get("cam1", self.image.id, "?url=http://evil.example/")
+        mock_get.assert_called_once_with("http://camera.example/latest.jpg", timeout=10)

@@ -10,9 +10,37 @@ Config
 ******
 
 ``GET /api/config/`` — site name, window title, root URL, app version, the configured
-``value_types``/``plot_types`` (see :doc:`configuration`), the observer location, and whether
-Keycloak login is configured (``keycloak_enabled``). This is what the Vue frontend bootstraps
+``value_types``/``plot_types`` (see :doc:`configuration`), the observer location, whether
+Keycloak login is configured (``keycloak_enabled``), and whether allsky cameras are configured
+(``allsky_enabled``). This is what the Vue frontend bootstraps
 itself from.
+
+Allsky cameras
+**************
+
+``GET /api/allsky/`` — the active allsky cameras (see :doc:`allsky`) with their images, in page order, and how
+often the images are refreshed::
+
+    {
+        "refresh_seconds": 60,
+        "cameras": [
+            {"code": "mast", "name": "Weather mast", "link": "https://allsky-host/indi-allsky/",
+             "description": "...", "images": [{"id": 3, "name": "Sky (north up)"}, {"id": 4, "name": "Cloud map"}],
+             "last_image": "2026-11-13T09:35:12Z",
+             "sensor": {"station": "allsky_clouds", "station_name": "Allsky cloud cover", "code": "clouds",
+                        "name": "Cloud cover", "unit": "%",
+                        "latest": {"time": "2026-11-13T09:33:56Z", "value": 78.9}}}
+        ]
+    }
+
+``sensor`` is ``null`` if the camera has none, and ``latest`` is ``null`` without a value in the last 24 h.
+
+``GET /api/allsky/<code>/images/<id>/`` — the latest version of one of the camera's images, fetched by the server
+and cached for ``ALLSKY_CACHE_SECONDS``. ``404`` for an unknown or inactive camera or an image of another camera;
+``502`` if the camera can't be reached and no earlier image is cached. A cached image served because the camera is
+unreachable carries an ``X-Fetch-Error`` header; ``X-Fetched-At`` is the Unix time it was fetched; the camera's
+``X-Placeholder`` and ``Last-Modified`` headers, if any, are passed on. A camera's ``last_image`` in the list is
+the newest ``Last-Modified`` among its images (null if they send none).
 
 Authentication
 **************

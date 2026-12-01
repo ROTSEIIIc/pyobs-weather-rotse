@@ -84,6 +84,11 @@ Site
 ``WEATHER_PLOTS`` (default: ``temp,humid,press,windspeed,winddir,rain,skytemp``)
     Comma-separated sensor-type codes plotted in the history view.
 
+``ALLSKY_CACHE_SECONDS`` (default: ``60``)
+    How long the server keeps the latest image of each allsky camera before fetching it again, which is also
+    how often the Allsky page reloads them. The cameras themselves are configured in the admin panel, see
+    :doc:`allsky`.
+
 Beyond the environment, weather stations and their evaluators are configured through the Django
 admin panel, not env vars or a config file — see :doc:`architecture`.
 

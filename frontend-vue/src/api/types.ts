@@ -17,6 +17,7 @@ export interface ConfigResponse {
     elevation: number
   }
   keycloak_enabled: boolean
+  allsky_enabled: boolean
 }
 
 export interface MeResponse {
@@ -91,4 +92,35 @@ export interface TimelineResponse {
 export interface GoodWeatherResponse {
   changes: { time: string; good: boolean }[]
   sun: { time: string[]; alt: number[] }
+}
+
+// api/allsky/
+export interface AllskySensor {
+  station: string
+  station_name: string
+  code: string
+  name: string
+  unit: string
+  latest: { time: string; value: number | null } | null
+}
+
+export interface AllskyImageInfo {
+  id: number
+  name: string
+}
+
+export interface AllskyCamera {
+  code: string
+  name: string
+  link: string | null
+  description: string
+  images: AllskyImageInfo[]
+  /** newest Last-Modified among the camera's images (ISO, UTC), null if unknown */
+  last_image: string | null
+  sensor: AllskySensor | null
+}
+
+export interface AllskyResponse {
+  refresh_seconds: number
+  cameras: AllskyCamera[]
 }

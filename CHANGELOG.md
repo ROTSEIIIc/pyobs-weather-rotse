@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Entries for releases before this file existed were generated from commit subjects.
 
+## [Unreleased]
+
+- Add an Allsky page: the latest images of each allsky camera (e.g. camera image, north-up view, cloud map), the
+  same size side by side with a lightbox, the age of the latest image (from the images' `Last-Modified`), and the
+  latest value of a linked sensor (e.g. cloud cover) while it is current. Cameras and
+  their images are configured in the admin (`AllskyCamera`, `AllskyImage`, migration `0009`); the server fetches
+  and briefly caches the images (`ALLSKY_CACHE_SECONDS`), so the cameras need not be reachable from the browser.
+  New endpoints `/api/allsky/`, `/api/allsky/<code>/images/<id>/`, and `allsky_enabled` in `/api/config/`.
+- Add icons for the sensor types `skymag` (sky brightness), `clouds`/`clouds_zen` (cloud cover) and `lim_mag`
+  (limiting magnitude) instead of the question mark.
+
 ## [2.2.3] - 2026-10-04
 
 - Add MIT LICENSE

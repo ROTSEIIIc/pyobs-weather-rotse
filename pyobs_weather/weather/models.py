@@ -152,3 +152,48 @@ class GoodWeather(models.Model):
     id = models.AutoField(primary_key=True)
     time = models.DateTimeField("Date and time of status change", db_index=True, auto_now_add=True)
     good = models.BooleanField("Weather now good?")
+
+
+class AllskyCamera(models.Model):
+    """An allsky camera shown on the Allsky page with its images (see :class:`AllskyImage`).
+
+    The server fetches the images (they need not be reachable from the browser) and keeps only the latest of each
+    for a short time; the camera software keeps its own history.
+    """
+
+    id = models.AutoField(primary_key=True)
+    code = models.SlugField("Code for camera", max_length=20, unique=True)
+    name = models.CharField("Name of camera", max_length=50)
+    link_url = models.URLField("URL of the camera's own web page (optional)", max_length=500, blank=True)
+    description = models.TextField("Text shown below the images (optional)", blank=True)
+    sensor = models.ForeignKey(
+        Sensor,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        help_text="Sensor whose latest value is shown with the images, e.g. a cloud cover (optional)",
+    )
+    order = models.IntegerField("Position on the page (ascending)", default=0)
+    active = models.BooleanField("Whether the camera is shown", default=True)
+
+    class Meta:
+        ordering = ["order", "name"]
+
+    def __str__(self):
+        return self.name
+
+
+class AllskyImage(models.Model):
+    """One image of an allsky camera, e.g. the latest camera image, a north-up view or a cloud map."""
+
+    id = models.AutoField(primary_key=True)
+    camera = models.ForeignKey(AllskyCamera, on_delete=models.CASCADE, related_name="images")
+    name = models.CharField("Name shown above the image", max_length=50)
+    url = models.URLField("URL of the latest image (JPEG or PNG)", max_length=500)
+    order = models.IntegerField("Position among the camera's images (ascending)", default=0)
+
+    class Meta:
+        ordering = ["order", "id"]
+
+    def __str__(self):
+        return f"{self.camera.name}: {self.name}"

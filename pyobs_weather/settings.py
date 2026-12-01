@@ -149,6 +149,11 @@ WEATHER_PLOTS = os.environ.get(
 ).split(",")
 
 
+# Allsky page: seconds the latest image of each camera is cached before it is fetched again (cameras are
+# configured in the admin, see AllskyCamera)
+ALLSKY_CACHE_SECONDS = int(os.environ.get("ALLSKY_CACHE_SECONDS", "60"))
+
+
 # Observer
 
 OBSERVER_NAME = os.environ.get("OBSERVER_NAME", "MONET/N @ McDonald Observatory")
